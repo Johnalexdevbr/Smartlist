@@ -6,7 +6,7 @@ service cloud.firestore {
     // A pasta "casas" não pode ser listada, então ninguém descobre os códigos.
     match /casas/{casa}/{colecao}/{id} {
       allow read, write: if casa.size() == 12
-        && colecao in ['lanc', 'cart', 'fixas', 'dividas', 'metas', 'config', 'fotos', 'feira', 'historico'];
+        && colecao in ['lanc', 'cart', 'fixas', 'dividas', 'metas', 'config', 'fotos', 'feira', 'historico', 'disp'];
     }
 
     // Todo o resto (inclusive as coleções antigas do app Flutter) continua fechado.

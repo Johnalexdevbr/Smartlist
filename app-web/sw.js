@@ -1,5 +1,5 @@
 // SmartList: guarda o app no aparelho para abrir sem internet.
-const VERSAO = 'smartlist-v4';
+const VERSAO = 'smartlist-v5';
 const BASE = ['/', '/index.html', '/manifest.json', '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -37,5 +37,28 @@ self.addEventListener('fetch', e => {
       return r;
     }).catch(() => salvo);
     return salvo || rede;
+  }));
+});
+
+// Notificações: a função do Firebase manda {data:{title,body,url}} e aqui vira o aviso no celular.
+self.addEventListener('push', e => {
+  let d = {};
+  try { const j = e.data ? e.data.json() : {}; d = j.data || j.notification || j; } catch (_) {}
+  e.waitUntil(self.registration.showNotification(d.title || 'SmartList', {
+    body: d.body || 'Novo lançamento na casa.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: d.tag || undefined,
+    data: { url: d.url || '/' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    const w = ws.find(c => new URL(c.url).origin === location.origin);
+    if (w) { w.focus(); return w.navigate ? w.navigate(url) : null; }
+    return self.clients.openWindow(url);
   }));
 });

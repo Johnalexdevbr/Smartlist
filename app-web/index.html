@@ -527,7 +527,7 @@ details.hi li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 <!-- Ajustes -->
 <dialog id="dA"><form id="fA">
   <div class="dh"><h3>Ajustes</h3><button type="button" class="ico" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="shr" style="display:block"><b>Código da casa</b><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px"><span class="casa" id="aCasa"></span><button type="button" class="btn sec" id="aCopCasa">Copiar</button></div><p class="hint" style="margin:6px 0 0">Passe este código para sua esposa. No celular dela, ela abre o SmartList e digita o código.</p><button type="button" class="lnk" id="aSair" style="margin:6px 0 0;color:var(--cla)">Sair desta casa neste celular</button></div>
+  <div class="shr" style="display:block"><b>Código da casa</b><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px"><span class="casa" id="aCasa"></span><button type="button" class="btn sec" id="aCopCasa">Copiar</button></div><p class="hint" style="margin:6px 0 0">Passe este código para sua esposa. No celular dela, ela abre o SmartList e digita o código.</p><div style="margin-top:12px"><b>Notificações</b><p class="hint" style="margin:4px 0 6px" id="nInfo">Receba um aviso neste celular quando alguém da casa lançar um gasto, conta ou dívida.</p><button type="button" class="btn sec" id="nAtivar">Ativar notificações</button></div><button type="button" class="lnk" id="aSair" style="margin:6px 0 0;color:var(--cla)">Sair desta casa neste celular</button></div>
 
   <div class="g2">
     <div><label for="aP1">Seu nome</label><input id="aP1" placeholder="Ex.: João" autocomplete="off" autocapitalize="words"></div>
@@ -560,11 +560,14 @@ details.hi li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getMessaging,getToken,isSupported as fcmOk} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc as fdoc,collection as fcol,setDoc,deleteDoc,getDoc,onSnapshot as fsnap} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const FB={apiKey:'AIzaSyBlmKQtCUsxrlGoTMZ3bSBjcxOIrYfdq48',authDomain:'smartlist-a6a8a.firebaseapp.com',projectId:'smartlist-a6a8a',storageBucket:'smartlist-a6a8a.firebasestorage.app',messagingSenderId:'219495156557',appId:'1:219495156557:web:f228763ac2753416108504'};
 let FS=null;
+// Chave pública de Web Push: Firebase Console > Configurações do projeto > Cloud Messaging > Certificados push da Web.
+const VAPID='COLE_AQUI_A_CHAVE_VAPID';
 function abreBanco(casa){
-  if(!FS){const app=initializeApp(FB);try{FS=initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){FS=initializeFirestore(app,{ignoreUndefinedProperties:true})}}
+  if(!FS){const app=initializeApp(FB);window.__fbApp=app;try{FS=initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){FS=initializeFirestore(app,{ignoreUndefinedProperties:true})}}
   const base='casas/'+casa+'/';
   return{
     doc:p=>{const r=fdoc(FS,base+p);return{set:d=>setDoc(r,d),delete:()=>deleteDoc(r),get:async()=>{const x=await getDoc(r);return{exists:x.exists(),data:()=>x.data()}},onSnapshot:(cb,e)=>fsnap(r,x=>cb({exists:x.exists(),data:()=>x.data()}),e)}},
@@ -607,6 +610,7 @@ const cfg=()=>st.cfg;
 const catsS=()=>cfg().cats&&cfg().cats.length?cfg().cats:CATS;
 const catsE=()=>cfg().catsE&&cfg().catsE.length?cfg().catsE:CATSE;
 const pessoas=()=>cfg().pessoas&&cfg().pessoas.length?cfg().pessoas:['Eu','Esposa'];
+const disp=()=>{let d=ls.get('sl-disp');if(!d){d=uid();ls.set('sl-disp',d)}return d};
 const eu=()=>{const s=ls.get('gc-quem');return pessoas().includes(s)?s:pessoas()[0]};
 const card=id=>st.cart.find(c=>c.id===id);
 const nomeCartao=c=>c?c.nome+(c.dono?' ('+c.dono+')':''):'Cartão';
@@ -906,7 +910,7 @@ $('fL').onsubmit=e=>{
   const tipo=segVal('lTipo','t'),forma=tipo==='entrada'?null:segVal('lForma','f'),valor=cents($('lValor').value);
   if(!exigeValor($('lValor'),valor))return;
   if(forma==='credito'&&!$('lCartao').value){$('dL').close();location.hash='#contas';abrirC();return}
-  const obj={tipo,valor,desc:$('lDesc').value.trim(),data:$('lData').value,cat:$('lCat').value,forma,cartao:forma==='credito'?$('lCartao').value:null,parcelas:forma==='credito'?+$('lParc').value:1,quem:$('lQuem').value,foto:fotoId||null,criado:editL?.criado||Date.now()};
+  const obj={tipo,valor,desc:$('lDesc').value.trim(),data:$('lData').value,cat:$('lCat').value,forma,cartao:forma==='credito'?$('lCartao').value:null,parcelas:forma==='credito'?+$('lParc').value:1,quem:$('lQuem').value,foto:fotoId||null,criado:editL?.criado||Date.now(),por:editL?.por||disp(),autor:editL?.autor||eu()};
   if(forma)ls.set('gc-forma',forma);if(forma==='credito')ls.set('gc-cartao',obj.cartao);
   if(fotoVelha&&fotoVelha!==fotoId&&db)db.doc('fotos/'+fotoVelha).delete().catch(()=>{});
   salvar('lanc',editL?.id||uid(),obj);
@@ -952,7 +956,7 @@ $('xFreq').onclick=e=>{const b=e.target.closest('button');if(b){seg('xFreq','q',
 $('fF').onsubmit=e=>{
   e.preventDefault();const valor=cents($('xValor').value);if(!exigeValor($('xValor'),valor))return;
   const q=segVal('xFreq','q');
-  const obj={tipo:segVal('xTipo','t'),desc:$('xDesc').value.trim(),valor,freq:q,dia1:+$('xDia1').value,dia2:q==='quinzenal'?+$('xDia2').value:null,cat:$('xCat').value,quem:$('xQuem').value,inicio:$('xIni').value,fim:$('xFim').value||null,pagos:editF?.pagos||{}};
+  const obj={tipo:segVal('xTipo','t'),desc:$('xDesc').value.trim(),valor,freq:q,dia1:+$('xDia1').value,dia2:q==='quinzenal'?+$('xDia2').value:null,cat:$('xCat').value,quem:$('xQuem').value,inicio:$('xIni').value,fim:$('xFim').value||null,pagos:editF?.pagos||{},por:editF?.por||disp(),autor:editF?.autor||eu()};
   salvar('fixas',editF?.id||uid(),obj);$('dF').close();toast(editF?'Conta atualizada':'Conta fixa cadastrada');
 };
 $('xDel').onclick=()=>{const f=editF;if(!f)return;$('dF').close();apagar('fixas',f.id);toast('Conta fixa excluída',()=>salvar('fixas',f.id,f))};
@@ -973,7 +977,7 @@ function abrirD(d){
 ['dValor','dN','dIni','dJa'].forEach(i=>$(i).addEventListener('input',infoD));
 $('fD').onsubmit=e=>{
   e.preventDefault();const valor=cents($('dValor').value);if(!exigeValor($('dValor'),valor))return;
-  const obj={desc:$('dDesc').value.trim(),cred:$('dCred').value.trim(),valor,n:+$('dN').value,inicio:$('dIni').value,dia:+$('dDia').value,jaPagas:+$('dJa').value||0,quem:$('dQuem').value,cat:editD?.cat||(catsS().includes('Dívidas e empréstimos')?'Dívidas e empréstimos':'Outros'),pagos:editD?.pagos||{}};
+  const obj={desc:$('dDesc').value.trim(),cred:$('dCred').value.trim(),valor,n:+$('dN').value,inicio:$('dIni').value,dia:+$('dDia').value,jaPagas:+$('dJa').value||0,quem:$('dQuem').value,cat:editD?.cat||(catsS().includes('Dívidas e empréstimos')?'Dívidas e empréstimos':'Outros'),pagos:editD?.pagos||{},por:editD?.por||disp(),autor:editD?.autor||eu()};
   salvar('dividas',editD?.id||uid(),obj);$('dD').close();toast(editD?'Dívida atualizada':'Dívida cadastrada');
 };
 $('dDel').onclick=()=>{const d=editD;if(!d)return;$('dD').close();apagar('dividas',d.id);toast('Dívida excluída',()=>salvar('dividas',d.id,d))};
@@ -1140,7 +1144,26 @@ function conectar(){
   const err=e=>{clearTimeout(to);aviso('Não foi possível ler os dados'+(e&&e.code==='permission-denied'?': acesso negado. Confira o código da casa.':'. Confira a internet.'))};
   ['lanc','cart','fixas','dividas','metas','feira','historico'].forEach(col=>db.collection(col).onSnapshot(s=>{st[col]=s.docs.map(d=>({...d.data(),id:d.id}));ok();render();renderFeira()},err));
   db.doc('config/geral').onSnapshot(s=>{if(s.exists){st.cfg={...st.cfg,...s.data()};fillFiltros();render();renderFeira()}},()=>{});
+  registraPush(false);
 }
+/* ---------- notificações ---------- */
+async function registraPush(pedir){
+  const info=$('nInfo'),btn=$('nAtivar');
+  if(!('Notification' in window)||!('serviceWorker' in navigator)||!(await fcmOk().catch(()=>false))){
+    info.textContent=/iPhone|iPad/.test(navigator.userAgent)?'No iPhone, primeiro adicione o SmartList à Tela de Início (Compartilhar > Adicionar à Tela de Início) e abra por lá.':'Este navegador não aceita notificações.';btn.hidden=true;return}
+  if(Notification.permission==='denied'){info.textContent='Notificações bloqueadas. Libere nas configurações do navegador para este site.';return}
+  if(Notification.permission!=='granted'){if(!pedir)return;if(await Notification.requestPermission()!=='granted')return}
+  try{
+    abreBanco(casa);
+    const reg=await navigator.serviceWorker.ready;
+    const token=await getToken(getMessaging(window.__fbApp),{vapidKey:VAPID,serviceWorkerRegistration:reg});
+    if(!token)throw new Error('sem token');
+    await db.doc('disp/'+disp()).set({token,nome:eu(),em:Date.now(),ua:navigator.userAgent.slice(0,120)});
+    info.textContent='Notificações ativas neste celular ('+eu()+').';btn.textContent='Atualizar';
+    if(pedir)toast('Pronto! Você vai ser avisado quando lançarem algo.');
+  }catch(e){info.textContent='Não foi possível ativar: '+(e&&e.message||e)}
+}
+$('nAtivar').onclick=()=>registraPush(true);
 function entrar(c){casa=c;ls.set('sl-casa',c);$('ent').hidden=true;conectar()}
 $('fEnt').onsubmit=e=>{e.preventDefault();const c=normCasa($('eCod').value);if(c.length!==12){$('eErr').textContent='O código tem 12 letras e números, como ABCD-EFGH-JKLM.';return}entrar(c);setTimeout(()=>{abrirA();toast('Bem-vinda! Em "Neste celular, quem usa?", escolha o seu nome.')},1800)};
 $('eCod').addEventListener('input',()=>{$('eErr').textContent='';const c=normCasa($('eCod').value).slice(0,12);const f=fmtCasa(c);if($('eCod').value!==f)$('eCod').value=f});
