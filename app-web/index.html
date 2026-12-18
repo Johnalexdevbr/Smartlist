@@ -107,6 +107,12 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .seg{display:flex;gap:4px;padding:4px;background:var(--bar);border-radius:14px}
 .seg button{flex:1 1 0;min-height:42px;border-radius:10px;border:0;background:none;font-size:15px;font-weight:600;padding:0 6px;color:var(--mut)}
 .seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.ler{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ler button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:12px;border:1.5px dashed var(--teal);background:transparent;color:var(--teal);font:inherit;font-size:14px;font-weight:700}
+.ler button:disabled{opacity:.5}.ler svg,.mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.voz{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:10px;border-radius:12px;background:var(--bar)}
+.mic{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--cla);color:#fff;display:grid;place-items:center}
+.mic.on{animation:pulso 1.2s infinite}@keyframes pulso{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--cla) 25%,transparent)}}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;margin-top:14px;scrollbar-width:none}
 .chips button{flex:none;min-height:40px;border-radius:20px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:600;padding:0 14px}
 .chips button:hover{border-color:var(--teal);color:var(--teal)}
@@ -371,6 +377,9 @@ details.hi li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
     <button type="button" data-t="saida" aria-pressed="true">Gasto</button>
     <button type="button" data-t="entrada" aria-pressed="false">Entrada</button>
   </div>
+  <div class="ler"><button type="button" id="lFalar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Falar</button><button type="button" id="lLer"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 012-2h2M16 4h2a2 2 0 012 2v2M20 16v2a2 2 0 01-2 2h-2M8 20H6a2 2 0 01-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>Ler comprovante</button><input type="file" id="lLerArq" accept="image/*" hidden></div>
+  <div id="lVoz" class="voz" hidden><button type="button" id="lMic" class="mic" aria-label="Falar de novo"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><div style="flex:1;min-width:0"><input id="lFalaTxt" placeholder="gastei 50 no mercado no pix" autocomplete="off" style="margin:0"><p class="hint" id="lVozSt" style="margin:4px 0 0"></p></div><button type="button" class="btn sec" id="lFalaOk">Usar</button></div>
+  <p class="hint" id="lLerInfo" aria-live="polite" style="margin:6px 0 0"></p>
   <div class="chips" id="lAtalhos" aria-label="Gastos frequentes"></div>
   <label for="lValor">Valor (total da compra)</label>
   <input id="lValor" inputmode="decimal" placeholder="0,00" required autocomplete="off">
@@ -868,6 +877,7 @@ function abrirL(l){
   $('lParc').innerHTML=opts(Array.from({length:24},(_,i)=>[String(i+1),i?(i+1)+'x':'À vista']),String(l?.parcelas||1));
   $('lQuem').innerHTML=opts(pessoas(),l?.quem||eu());
   $('lFoto').value='';$('lFotoInfo').textContent='';mostraFoto();
+  $('lVoz').hidden=true;$('lLerInfo').textContent='';try{reco&&reco.abort()}catch(e){}
   ajustaL(l?.cat);
   $('dL').showModal();
   if(!l)setTimeout(()=>$('lValor').focus(),50);
@@ -898,13 +908,14 @@ async function reduzir(file){
     let q=.7,u=cv.toDataURL('image/jpeg',q);while(u.length>700000&&q>.3){q-=.15;u=cv.toDataURL('image/jpeg',q)}return u;
   }catch(e){return null}
 }
-$('lFoto').onchange=async()=>{
-  const f=$('lFoto').files[0];if(!f||!db)return;
+async function anexaFoto(f){
+  if(!f||!db)return;
   enviando=true;$('lSalvar').disabled=true;$('lFotoInfo').textContent='Enviando foto…';
   try{const u=await reduzir(f);if(!u)throw new Error('formato de imagem não suportado');const id=uid();fotoCache[id]=u;db.doc('fotos/'+id).set({d:u}).catch(()=>aviso('A foto não foi salva. Confira a internet.'));fotoId=id;$('lFotoInfo').textContent='Foto anexada.';mostraFoto()}
   catch(e){$('lFotoInfo').textContent='Não foi possível enviar a foto'+(e&&e.message?': '+e.message:'.')}
   enviando=false;$('lSalvar').disabled=false;
-};
+}
+$('lFoto').onchange=()=>anexaFoto($('lFoto').files[0]);
 $('fL').onsubmit=e=>{
   e.preventDefault();if(enviando)return;
   const tipo=segVal('lTipo','t'),forma=tipo==='entrada'?null:segVal('lForma','f'),valor=cents($('lValor').value);
@@ -914,7 +925,7 @@ $('fL').onsubmit=e=>{
   if(forma)ls.set('gc-forma',forma);if(forma==='credito')ls.set('gc-cartao',obj.cartao);
   if(fotoVelha&&fotoVelha!==fotoId&&db)db.doc('fotos/'+fotoVelha).delete().catch(()=>{});
   salvar('lanc',editL?.id||uid(),obj);
-  $('dL').close();$('fL').reset();
+  $('dL').close();$('fL').reset();try{reco&&reco.abort()}catch(e){}
   toast(editL?'Lançamento atualizado':'Lançado: '+brl(valor));
 };
 $('lDel').onclick=()=>{const l=editL;if(!l)return;$('dL').close();apagar('lanc',l.id);toast('Lançamento excluído',()=>salvar('lanc',l.id,l))};
@@ -1146,6 +1157,177 @@ function conectar(){
   db.doc('config/geral').onSnapshot(s=>{if(s.exists){st.cfg={...st.cfg,...s.data()};fillFiltros();render();renderFeira()}},()=>{});
   registraPush(false);
 }
+/* ---------- lançar falando e ler comprovante ---------- */
+const semAc=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const CAT_PAL=[
+  ['Mercado',/\b(mercado|supermercado|mercadinho|atacad\w*|assai|carrefour|feira|hortifruti|acougue|frigorifico|compras?)\b/],
+  ['Alimentação fora',/\b(almoco|almocar|janta|jantar|lanche|lanchonete|restaurante|ifood|pizza\w*|hamburgu\w*|burger|acai|sorvete\w*|padaria|cafe|cafeteria|delivery|marmita|churrasc\w*)\b/],
+  ['Casa e aluguel',/\b(aluguel|condominio|iptu|movel|moveis|reforma|material de construcao|casa)\b/],
+  ['Luz, água e gás',/\b(luz|energia|energisa|enel|neoenergia|agua|cagepa|gas|botijao)\b/],
+  ['Internet e celular',/\b(internet|celular|recarga|claro|vivo|tim|telefone|wifi|fibra)\b/],
+  ['Combustível e transporte',/\b(gasolina|combustivel|posto|etanol|alcool|diesel|uber|99|onibus|passagem|estacionamento|pedagio|oficina|mecanico|pneu)\b/],
+  ['Saúde e farmácia',/\b(farmacia|drogaria|drogasil|pague menos|remedio\w*|medic\w*|consulta|exame\w*|dentista|hospital|clinica|plano de saude)\b/],
+  ['Educação',/\b(escola|colegio|curso|faculdade|mensalidade|livro\w*|material escolar|apostila)\b/],
+  ['Filhos',/\b(fralda\w*|crianca|bebe|brinquedo\w*|creche)\b/],
+  ['Lazer',/\b(cinema|show|viagem|passeio|bar|cerveja|praia|ingresso\w*|festa)\b/],
+  ['Roupas',/\b(roupa\w*|sapato\w*|tenis|camisa\w*|calca\w*|vestido\w*|blusa\w*|sandalia\w*)\b/],
+  ['Assinaturas',/\b(netflix|spotify|assinatura|prime video|amazon prime|disney|youtube premium|globoplay|hbo|max|icloud)\b/],
+  ['Beleza',/\b(salao|cabelo|cabeleireir\w*|barbeiro|barbearia|manicure|unha\w*|perfume\w*|maquiagem|depilacao)\b/],
+  ['Pets',/\b(racao|pet|petshop|veterinari\w*|cachorro|gato|banho e tosa)\b/],
+  ['Presentes',/\b(presente\w*|aniversario|lembrancinha)\b/],
+  ['Dívidas e empréstimos',/\b(emprestimo|divida|financiamento|consignado)\b/],
+];
+const CATE_PAL=[['Salário',/\b(salario|pagamento do mes)\b/],['Vale',/\bvale\b/],['Extra',/\b(extra|freela|bico|venda|vendi|comissao)\b/]];
+function achaCat(txt,tipo){
+  const t=semAc(txt),cats=tipo==='entrada'?catsE():catsS();
+  const direto=cats.find(c=>t.includes(semAc(c)));if(direto)return direto;
+  for(const[c,re]of(tipo==='entrada'?CATE_PAL:CAT_PAL))if(re.test(t)&&cats.includes(c))return c;
+  return undefined;
+}
+const NUM_PAL={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,quinze:15,dezoito:18,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,trezentos:300,quatrocentos:400,quinhentos:500,seiscentos:600,setecentos:700,oitocentos:800,novecentos:900};
+// "cento e cinquenta" -> 150, "dois mil e quinhentos" -> 2500
+function palavrasParaNum(t){
+  return t.replace(/\b((?:(?:um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|dezoito|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|mil)(?:\s+e\s+|\s+)?)+)\b/g,m=>{
+    let tot=0,cur=0;m.trim().split(/\s+(?:e\s+)?/).forEach(w=>{if(w==='e')return;if(w==='mil'){tot+=(cur||1)*1000;cur=0}else if(NUM_PAL[w])cur+=NUM_PAL[w]});
+    return ' '+(tot+cur)+' ';
+  });
+}
+function lerFala(fala){
+  let t=' '+semAc(fala)+' ';
+  t=t.replace(/(\d+(?:[.,]\d+)?)\s*mil\b/g,(_,n)=>' '+Math.round(parseFloat(n.replace(',','.'))*1000)+' ');
+  t=' '+palavrasParaNum(t)+' ';const r={},tira=re=>{t=t.replace(re,' ')};
+  r.tipo=/\b(recebi|ganhei|entrou|caiu|salario|recebimento)\b/.test(t)?'entrada':'saida';
+  // parcelas
+  let m=t.match(/\b(?:em\s+)?(\d{1,2})\s*(?:x|vezes|parcelas?)\b/);if(m){r.parcelas=Math.min(24,+m[1]);tira(m[0])}
+  if(/\ba vista\b/.test(t)){r.parcelas=1;tira(/\ba vista\b/)}
+  // data
+  const hj=hoje();
+  if(/\banteontem\b/.test(t)){r.data=addDias(hj,-2);tira(/\banteontem\b/)}
+  else if(/\bontem\b/.test(t)){r.data=addDias(hj,-1);tira(/\bontem\b/)}
+  else if(/\bhoje\b/.test(t))tira(/\bhoje\b/);
+  m=t.match(/\bdia\s+(\d{1,2})\b/);if(m){let ym=hj.slice(0,7),d=diaEm(ym,+m[1]);if(d>hj)d=diaEm(ymAdd(ym,-1),+m[1]);r.data=d;tira(m[0])}
+  // valor: "2,5 mil", "R$ 120,50", "50 reais e 30 centavos", "35 conto"
+  // valor: o maior número dito ("um tênis de 300" -> 300)
+  let best=null;
+  for(const x of t.matchAll(/(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?)(?:\s*(?:reais|real|conto|contos|pila))?(?:\s+e\s+(\d{1,2})\s*centavos?)?/g)){
+    const v=cents(x[1])+(x[2]?+x[2]:0);if(!best||v>best.v)best={v,s:x[0]}}
+  if(best){r.valor=best.v;tira(best.s)}
+  tira(/\bcentavos?\b|\breais\b|\br\$/g);
+  // forma e cartão
+  const FP=[['credito',/\b(?:n[oa]\s+)?(?:cartao\s+de\s+)?credito\b|\bn[oa]\s+cartao\b/],['debito',/\b(?:n[oa]\s+)?debito\b/],['pix',/\b(?:n[oa]\s+|via\s+|de\s+)?pix\b/],['dinheiro',/\b(?:n[oa]\s+|em\s+)?(?:dinheiro|especie)\b/]];
+  for(const[f,re]of FP)if(re.test(t)){r.forma=f;tira(re);break}
+  const c=st.cart.find(c=>c.nome&&t.includes(semAc(c.nome)));
+  if(c){r.cartao=c.id;r.forma='credito';tira(new RegExp('\\b(?:n[oa]\\s+)?(?:cartao\\s+)?'+semAc(c.nome).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'))}
+  if(r.parcelas>1&&!r.forma)r.forma='credito';
+  // quem
+  const p=pessoas().find(n=>n&&new RegExp('\\b'+semAc(n)+'\\b').test(t));
+  if(p){r.quem=p;tira(new RegExp('\\b(?:a|o)?\\s*'+semAc(p)+'\\b'))}
+  // o que sobrou vira a descrição
+  tira(/\b(gastei|gastou|gastamos|paguei|pagou|pagamos|comprei|comprou|compramos|recebi|ganhei|entrou|caiu|foi|deu|ficou|lanca|lancar|lance|anota|coloca|com|pra|para|por|que|eu|um|uma|reais)\b/g);
+  let d=t.replace(/\s+/g,' ').trim().replace(/^((?:n[oa]s?|de|d[oa]s?|em|e|a|o|os|as)\s+)+/,'').replace(/(\s+(?:n[oa]s?|de|d[oa]s?|em|e|a|o))+$/,'');
+  // devolve os acentos da fala original ("almoco" -> "almoço")
+  const orig={};fala.split(/\s+/).forEach(w=>{w=w.replace(/[^\p{L}\p{N}]/gu,'');if(w)orig[semAc(w)]=w.toLowerCase()});
+  d=d.split(' ').filter(w=>!/^\d/.test(w)||d.split(' ').length===1).map(w=>orig[w]||w).join(' ');
+  r.desc=d?d[0].toUpperCase()+d.slice(1):'';
+  r.cat=achaCat(fala+' '+r.desc,r.tipo);
+  return r;
+}
+// Lê o texto de um comprovante (Pix, nota fiscal, maquininha)
+function lerComprovante(txt){
+  const r={},linhas=txt.split('\n').map(s=>s.trim()).filter(Boolean),T=semAc(txt);
+  // valor
+  const reV=/(?:r\$\s*)?(\d{1,3}(?:[.\s]\d{3})+|\d+)[,.](\d{2})(?!\d)/gi;
+  let melhor=null;
+  linhas.forEach((l,i)=>{const sl=semAc(l);
+    const peso=/\b(total|valor pago|valor a pagar|valor da transferencia|valor do pix|valor da compra|valor transferido|valor)\b/.test(sl)?3:/r\$/.test(sl)?1:0;
+    const prox=peso>=3&&!reV.test(l)?linhas[i+1]||'':'';reV.lastIndex=0;
+    for(const m of (l+' '+prox).matchAll(reV)){const v=+(m[1].replace(/[.\s]/g,''))*100+(+m[2]);
+      if(v<=0||v>10000000)continue;
+      if(/troco|desconto|tributos|imposto|lei 12/.test(sl))continue;
+      if(!melhor||peso>melhor.peso||(peso===melhor.peso&&v>melhor.v))melhor={v,peso};}
+  });
+  if(melhor)r.valor=melhor.v;
+  // data
+  const hj=hoje();
+  const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  for(const ln of T.split('\n'))for(const m of ln.matchAll(/(\d{1,2})\s*(?:\/|-|\.|\s+de\s+|\s+)(\d{1,2}|jan\w*|fev\w*|mar\w*|abr\w*|mai\w*|jun\w*|jul\w*|ago\w*|set\w*|out\w*|nov\w*|dez\w*)\.?\s*(?:\/|-|\.|\s+de\s+|\s+)(\d{4}|\d{2})\b/g)){
+    const d=+m[1],mm=isNaN(+m[2])?MES3.indexOf(m[2].slice(0,3))+1:+m[2];let y=+m[3];if(y<100)y+=2000;
+    if(d<1||d>31||mm<1||mm>12)continue;const iso=y+'-'+pad(mm)+'-'+pad(d);
+    if(iso<=hj&&iso>=addDias(hj,-400)&&!r.data)r.data=iso;
+  }
+  // forma
+  if(/\bpix\b/.test(T))r.forma='pix';else if(/credito/.test(T))r.forma='credito';else if(/debito/.test(T))r.forma='debito';
+  const pm=T.match(/(\d{1,2})\s*(?:x|parcelas)\b/);if(r.forma==='credito'&&pm&&+pm[1]>1)r.parcelas=Math.min(24,+pm[1]);
+  // descrição: no Pix, quem recebeu; na nota, o nome da loja
+  const ruim=/comprovante|transferencia|pix|banco|agencia|conta|cpf|cnpj|chave|valor|data|hora|autentica|id\b|documento|cupom|fiscal|extrato|nubank|inter|itau|bradesco|santander|caixa|mercado pago|picpay|stone|cielo|getnet|pagseguro|pagbank|sumup|ton\b|safrapay|rede\b|via (cliente|estabelecimento)|credito|debito|a vista|venda|aprovad|^\W*$/;
+  for(let i=0;i<linhas.length&&!r.desc;i++){const sl=semAc(linhas[i]);
+    if(/^(para|destino|recebedor|favorecido|destinatario|quem recebeu|nome do recebedor)\b/.test(sl)){
+      const resto=linhas[i].replace(/^[^:]*:?\s*/,'').replace(/^(para|destino|recebedor|favorecido)\s*/i,'').trim();
+      const cand=resto.length>2?resto:linhas.slice(i+1).find(l=>/[a-z]{3}/i.test(l)&&!/^(nome|cpf|cnpj)\b/i.test(l))||'';
+      r.desc=cand.replace(/^nome\s*:?\s*/i,'')}
+  }
+  if(!r.desc)r.desc=linhas.slice(0,6).find(l=>{const sl=semAc(l);return /[a-z]{3}/.test(sl)&&!ruim.test(sl)&&l.length<45})||'';
+  r.desc=r.desc.replace(/[^\p{L}\p{N}&.\- ]/gu,' ').replace(/\s+/g,' ').trim().slice(0,40);
+  if(r.desc&&r.desc===r.desc.toUpperCase())r.desc=r.desc.toLowerCase().replace(/(^|\s)\p{L}/gu,s=>s.toUpperCase());
+  r.cat=achaCat(r.desc+' '+txt,'saida');
+  return r;
+}
+function preencheL(r,origem){
+  if(r.tipo)seg('lTipo','t',r.tipo);
+  if(r.valor)$('lValor').value=toInput(r.valor);
+  if(r.desc)$('lDesc').value=r.desc;
+  if(r.data)$('lData').value=r.data;
+  if(r.forma&&r.tipo!=='entrada')seg('lForma','f',r.forma);
+  if(r.cartao)$('lCartao').value=r.cartao;
+  if(r.quem&&pessoas().includes(r.quem))$('lQuem').value=r.quem;
+  ajustaL(r.cat);
+  if(r.parcelas)$('lParc').value=String(r.parcelas);
+  infoParc();
+  const falta=[!r.valor&&'valor',!r.desc&&'descrição'].filter(Boolean);
+  $('lLerInfo').textContent=falta.length?`${origem}: confira e preencha ${falta.join(' e ')}.`:`${origem}: confira os dados e salve.`;
+  (falta.length?$(r.valor?'lDesc':'lValor'):$('lSalvar')).focus();
+}
+// Voz
+const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;let reco=null;
+function falar(){
+  $('lVoz').hidden=false;$('lFalaTxt').value='';
+  if(!Reco){$('lVozSt').textContent='Digite ou use o microfone do teclado. Ex.: "gastei 50 no mercado no pix".';$('lFalaTxt').focus();return}
+  try{reco&&reco.abort()}catch(e){}
+  reco=new Reco();reco.lang='pt-BR';reco.interimResults=true;reco.continuous=false;
+  $('lMic').classList.add('on');$('lVozSt').textContent='Pode falar… Ex.: "paguei 120 de luz no pix ontem"';
+  reco.onresult=e=>{$('lFalaTxt').value=[...e.results].map(x=>x[0].transcript).join(' ')};
+  reco.onerror=e=>{$('lVozSt').textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'Microfone bloqueado. Digite ou use o microfone do teclado.':e.error==='no-speech'?'Não ouvi nada. Toque no microfone e fale de novo.':'Não deu pra ouvir. Digite ou tente de novo.'};
+  reco.onend=()=>{$('lMic').classList.remove('on');if($('lFalaTxt').value.trim())usarFala()};
+  try{reco.start()}catch(e){$('lVozSt').textContent='Digite ou use o microfone do teclado.'}
+}
+function usarFala(){const t=$('lFalaTxt').value.trim();if(!t)return;preencheL(lerFala(t),'Entendi');$('lVoz').hidden=true}
+$('lFalar').onclick=falar;$('lMic').onclick=falar;$('lFalaOk').onclick=usarFala;
+$('lFalaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();usarFala()}});
+// Comprovante
+let tess=null;
+const carregaTess=()=>tess||(tess=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tess=null;no(new Error('sem internet'))};document.head.appendChild(s)}));
+async function imgParaOcr(file){
+  const img=await createImageBitmap(file);const s=Math.min(1,1800/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
+  const g=cv.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(img,0,0,cv.width,cv.height);return cv;
+}
+$('lLer').onclick=()=>$('lLerArq').click();
+$('lLerArq').onchange=async()=>{
+  const f=$('lLerArq').files[0];$('lLerArq').value='';if(!f)return;
+  const info=$('lLerInfo'),btn=$('lLer');btn.disabled=true;
+  anexaFoto(f);
+  try{
+    info.textContent='Preparando leitura… (a 1ª vez demora um pouco)';
+    const T=await carregaTess();
+    const w=await T.createWorker('por',1,{logger:m=>{if(m.status==='recognizing text')info.textContent='Lendo comprovante… '+Math.round(m.progress*100)+'%'}});
+    const{data}=await w.recognize(await imgParaOcr(f));await w.terminate();
+    const r=lerComprovante(data.text||'');
+    if(!r.valor&&!r.desc){info.textContent='Não consegui ler. Tente uma foto mais reta e com boa luz.';return}
+    preencheL(r,'Comprovante lido');
+  }catch(e){info.textContent='Não foi possível ler o comprovante'+(e&&e.message?': '+e.message:'.')}
+  finally{btn.disabled=false}
+};
+
 /* ---------- notificações ---------- */
 async function registraPush(pedir){
   const info=$('nInfo'),btn=$('nAtivar');
