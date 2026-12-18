@@ -1,5 +1,5 @@
 // SmartList: guarda o app no aparelho para abrir sem internet.
-const VERSAO = 'smartlist-v3';
+const VERSAO = 'smartlist-v4';
 const BASE = ['/', '/index.html', '/manifest.json', '/icons/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {

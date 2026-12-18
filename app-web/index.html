@@ -530,8 +530,8 @@ details.hi li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
   <div class="shr" style="display:block"><b>Código da casa</b><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px"><span class="casa" id="aCasa"></span><button type="button" class="btn sec" id="aCopCasa">Copiar</button></div><p class="hint" style="margin:6px 0 0">Passe este código para sua esposa. No celular dela, ela abre o SmartList e digita o código.</p><button type="button" class="lnk" id="aSair" style="margin:6px 0 0;color:var(--cla)">Sair desta casa neste celular</button></div>
 
   <div class="g2">
-    <div><label for="aP1">Pessoa 1</label><input id="aP1" required autocomplete="off"></div>
-    <div><label for="aP2">Pessoa 2</label><input id="aP2" required autocomplete="off"></div>
+    <div><label for="aP1">Seu nome</label><input id="aP1" placeholder="Ex.: João" autocomplete="off" autocapitalize="words"></div>
+    <div><label for="aP2">Nome da sua esposa</label><input id="aP2" placeholder="Ex.: Maria" autocomplete="off" autocapitalize="words"></div>
   </div>
   <label for="aEu">Neste celular, quem usa?</label>
   <select id="aEu"></select>
@@ -1002,14 +1002,14 @@ $('fT').onsubmit=e=>{e.preventDefault();const tetos={};document.querySelectorAll
 
 /* ---------- ajustes ---------- */
 function abrirA(){
-  const p=pessoas();$('aP1').value=p[0]||'';$('aP2').value=p[1]||'';
+  const p=pessoas();$('aP1').value=p[0]==='Eu'?'':p[0]||'';$('aP2').value=p[1]==='Esposa'?'':p[1]||'';
   $('aEu').innerHTML=opts(p,eu());$('aCats').value=catsS().join('\n');$('aCatsE').value=catsE().join('\n');
   $('dA').showModal();
 }
 $('fA').onsubmit=e=>{
   e.preventDefault();
-  const old=pessoas(),np=[$('aP1').value.trim(),$('aP2').value.trim()];
-  const idx=old.indexOf($('aEu').value);ls.set('gc-quem',np[idx>=0?idx:0]);
+  const old=pessoas(),np=nomesDig();
+  ls.set('gc-quem',np[Math.max(0,$('aEu').selectedIndex)]);
   const lista=t=>[...new Set(t.split('\n').map(s=>s.trim()).filter(Boolean))];
   old.forEach((o,i)=>{if(np[i]&&o!==np[i])['lanc','fixas','dividas'].forEach(col=>st[col].filter(x=>x.quem===o).forEach(x=>salvar(col,x.id,{...x,quem:np[i]})))});
   const cs=lista($('aCats').value),ce=lista($('aCatsE').value);
@@ -1017,6 +1017,8 @@ $('fA').onsubmit=e=>{
   fillFiltros();$('dA').close();toast('Ajustes salvos');
 };
 $('bCfg').onclick=abrirA;
+function nomesDig(){return[$('aP1').value.trim()||'Eu',$('aP2').value.trim()||'Esposa']}
+['aP1','aP2'].forEach(i=>$(i).addEventListener('input',()=>{const k=Math.max(0,$('aEu').selectedIndex),n=nomesDig();$('aEu').innerHTML=opts(n,n[k])}));
 
 /* ---------- exportar ---------- */
 function resumoTexto(){
@@ -1140,9 +1142,9 @@ function conectar(){
   db.doc('config/geral').onSnapshot(s=>{if(s.exists){st.cfg={...st.cfg,...s.data()};fillFiltros();render();renderFeira()}},()=>{});
 }
 function entrar(c){casa=c;ls.set('sl-casa',c);$('ent').hidden=true;conectar()}
-$('fEnt').onsubmit=e=>{e.preventDefault();const c=normCasa($('eCod').value);if(c.length!==12){$('eErr').textContent='O código tem 12 letras e números, como ABCD-EFGH-JKLM.';return}entrar(c)};
+$('fEnt').onsubmit=e=>{e.preventDefault();const c=normCasa($('eCod').value);if(c.length!==12){$('eErr').textContent='O código tem 12 letras e números, como ABCD-EFGH-JKLM.';return}entrar(c);setTimeout(()=>{abrirA();toast('Bem-vinda! Em "Neste celular, quem usa?", escolha o seu nome.')},1800)};
 $('eCod').addEventListener('input',()=>{$('eErr').textContent='';const c=normCasa($('eCod').value).slice(0,12);const f=fmtCasa(c);if($('eCod').value!==f)$('eCod').value=f});
-$('eNova').onclick=()=>{entrar(novaCasa());setTimeout(()=>{abrirA();toast('Casa criada. Passe o código para sua esposa.')},300)};
+$('eNova').onclick=()=>{entrar(novaCasa());setTimeout(()=>{abrirA();toast('Casa criada. Coloque os nomes de vocês e passe o código para sua esposa.')},300)};
 $('aCopCasa').onclick=async()=>{try{await navigator.clipboard.writeText(fmtCasa(casa));toast('Código copiado.')}catch(e){toast('Não foi possível copiar. Anote o código.')}};
 $('aSair').onclick=()=>confirma('Sair desta casa?','Os dados continuam salvos. Para voltar, digite o código da casa de novo.','Sair',()=>{try{localStorage.removeItem('sl-casa')}catch(e){}location.reload()});
 
