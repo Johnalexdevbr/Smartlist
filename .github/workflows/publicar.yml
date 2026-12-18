@@ -1,0 +1,44 @@
+# Publica o SmartList no Firebase a cada push na main.
+# Precisa do segredo FIREBASE_SERVICE_ACCOUNT (JSON da conta de serviço) no GitHub.
+# As notificações (Cloud Functions) só sobem se a variável DEPLOY_FUNCTIONS for "true" (exige plano Blaze).
+name: Publicar no Firebase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: firebase-deploy
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      PROJETO: smartlist-a6a8a
+      GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/../sa.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Credenciais do Firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::Falta o segredo FIREBASE_SERVICE_ACCOUNT no GitHub."; exit 1; fi
+          printf '%s' "$SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
+
+      - name: Site e regras do banco
+        run: npx --yes firebase-tools@13 deploy --only hosting,firestore:rules --project "$PROJETO" --non-interactive
+
+      - name: Notificações (Cloud Functions)
+        if: vars.DEPLOY_FUNCTIONS == 'true'
+        run: |
+          npm install --prefix functions --omit=dev
+          npx --yes firebase-tools@13 deploy --only functions --project "$PROJETO" --non-interactive --force
+
+      - name: Limpar credenciais
+        if: always()
+        run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
