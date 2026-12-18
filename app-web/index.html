@@ -877,7 +877,7 @@ function abrirL(l){
   $('lParc').innerHTML=opts(Array.from({length:24},(_,i)=>[String(i+1),i?(i+1)+'x':'À vista']),String(l?.parcelas||1));
   $('lQuem').innerHTML=opts(pessoas(),l?.quem||eu());
   $('lFoto').value='';$('lFotoInfo').textContent='';mostraFoto();
-  $('lVoz').hidden=true;$('lLerInfo').textContent='';try{reco&&reco.abort()}catch(e){}
+  $('lVoz').hidden=true;$('lLerInfo').textContent='';paraReco();
   ajustaL(l?.cat);
   $('dL').showModal();
   if(!l)setTimeout(()=>$('lValor').focus(),50);
@@ -925,7 +925,7 @@ $('fL').onsubmit=e=>{
   if(forma)ls.set('gc-forma',forma);if(forma==='credito')ls.set('gc-cartao',obj.cartao);
   if(fotoVelha&&fotoVelha!==fotoId&&db)db.doc('fotos/'+fotoVelha).delete().catch(()=>{});
   salvar('lanc',editL?.id||uid(),obj);
-  $('dL').close();$('fL').reset();try{reco&&reco.abort()}catch(e){}
+  $('dL').close();$('fL').reset();paraReco();
   toast(editL?'Lançamento atualizado':'Lançado: '+brl(valor));
 };
 $('lDel').onclick=()=>{const l=editL;if(!l)return;$('dL').close();apagar('lanc',l.id);toast('Lançamento excluído',()=>salvar('lanc',l.id,l))};
@@ -1289,20 +1289,42 @@ function preencheL(r,origem){
 }
 // Voz
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;let reco=null;
+const vozMsg=t=>{$('lVozSt').textContent=t};
+// Encerra a escuta sem deixar os eventos da escuta antiga mexerem na tela
+function paraReco(){const r=reco;reco=null;$('lMic').classList.remove('on');$('lMic').setAttribute('aria-label','Tocar para falar');
+  if(r){r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}}
+function semVoz(msg){paraReco();vozMsg(msg||'Toque no campo e use o microfone do teclado. Ex.: "gastei 50 no mercado no pix".');$('lFalaTxt').focus()}
 function falar(){
-  $('lVoz').hidden=false;$('lFalaTxt').value='';
-  if(!Reco){$('lVozSt').textContent='Digite ou use o microfone do teclado. Ex.: "gastei 50 no mercado no pix".';$('lFalaTxt').focus();return}
-  try{reco&&reco.abort()}catch(e){}
-  reco=new Reco();reco.lang='pt-BR';reco.interimResults=true;reco.continuous=false;
-  $('lMic').classList.add('on');$('lVozSt').textContent='Pode falar… Ex.: "paguei 120 de luz no pix ontem"';
-  reco.onresult=e=>{$('lFalaTxt').value=[...e.results].map(x=>x[0].transcript).join(' ')};
-  reco.onerror=e=>{$('lVozSt').textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'Microfone bloqueado. Digite ou use o microfone do teclado.':e.error==='no-speech'?'Não ouvi nada. Toque no microfone e fale de novo.':'Não deu pra ouvir. Digite ou tente de novo.'};
-  reco.onend=()=>{$('lMic').classList.remove('on');if($('lFalaTxt').value.trim())usarFala()};
-  try{reco.start()}catch(e){$('lVozSt').textContent='Digite ou use o microfone do teclado.'}
+  $('lVoz').hidden=false;
+  if(reco){reco.stop();vozMsg('Entendendo…');return} // tocou de novo: para e usa o que ouviu
+  if(!Reco)return semVoz();
+  if(!navigator.onLine)return semVoz('Sem internet o reconhecimento de voz não funciona. Use o microfone do teclado.');
+  $('lFalaTxt').value='';
+  const r=new Reco();reco=r;let fim='',ouviu=false;const t0=Date.now();
+  r.lang='pt-BR';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  r.onresult=e=>{if(reco!==r)return;ouviu=true;let parcial='';
+    for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fim=(fim+' '+x[0].transcript).trim();else parcial+=x[0].transcript}
+    $('lFalaTxt').value=(fim+' '+parcial).trim()};
+  r.onerror=e=>{if(reco!==r)return;const er=e.error;
+    if(er==='aborted')return;
+    if(er==='not-allowed')return semVoz('O microfone está bloqueado para o SmartList. Libere nas configurações do navegador (Permissões do site > Microfone) ou use o microfone do teclado.');
+    if(er==='service-not-allowed'||er==='language-not-supported')return semVoz();
+    if(er==='audio-capture')return semVoz('Não consegui usar o microfone. Feche outros apps que estejam usando ele, ou use o microfone do teclado.');
+    if(er==='network')return semVoz('O reconhecimento de voz precisa de internet. Use o microfone do teclado.');
+    vozMsg(er==='no-speech'?'Não ouvi nada. Toque no microfone e fale logo em seguida.':'Não deu pra ouvir ('+er+'). Toque no microfone de novo.')};
+  r.onend=()=>{if(reco!==r)return;reco=null;$('lMic').classList.remove('on');$('lMic').setAttribute('aria-label','Tocar para falar');
+    if($('lFalaTxt').value.trim())return usarFala();
+    // Alguns celulares (iPhone com o app na Tela de Início) encerram na hora sem ouvir nada
+    if(!ouviu&&Date.now()-t0<1500)return semVoz();
+    if(!/Não ouvi|Não deu|bloqueado|internet|microfone do teclado/.test($('lVozSt').textContent))vozMsg('Não ouvi nada. Toque no microfone e fale logo em seguida.')};
+  $('lMic').classList.add('on');$('lMic').setAttribute('aria-label','Parar de ouvir');
+  vozMsg('Ouvindo… fale agora. Ex.: "paguei 120 de luz no pix".');
+  try{r.start()}catch(e){semVoz()}
 }
-function usarFala(){const t=$('lFalaTxt').value.trim();if(!t)return;preencheL(lerFala(t),'Entendi');$('lVoz').hidden=true}
+function usarFala(){const t=$('lFalaTxt').value.trim();if(!t){$('lFalaTxt').focus();return}paraReco();preencheL(lerFala(t),'Entendi');$('lVoz').hidden=true}
 $('lFalar').onclick=falar;$('lMic').onclick=falar;$('lFalaOk').onclick=usarFala;
 $('lFalaTxt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();usarFala()}});
+$('dL').addEventListener('close',paraReco);
 // Comprovante
 let tess=null;
 const carregaTess=()=>tess||(tess=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tess=null;no(new Error('sem internet'))};document.head.appendChild(s)}));
