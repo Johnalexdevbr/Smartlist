@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Dados de cada casa (gastos e feira). Só entra quem sabe o código da casa.
+    // A pasta "casas" não pode ser listada, então ninguém descobre os códigos.
+    match /casas/{casa}/{colecao}/{id} {
+      allow read, write: if casa.size() == 12
+        && colecao in ['lanc', 'cart', 'fixas', 'dividas', 'metas', 'config', 'fotos', 'feira', 'historico'];
+    }
+
+    // Todo o resto (inclusive as coleções antigas do app Flutter) continua fechado.
+  }
+}
