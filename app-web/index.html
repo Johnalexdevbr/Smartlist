@@ -527,7 +527,7 @@ details.hi li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 <!-- Ajustes -->
 <dialog id="dA"><form id="fA">
   <div class="dh"><h3>Ajustes</h3><button type="button" class="ico" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="shr" style="display:block"><b>Código da casa</b><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px"><span class="casa" id="aCasa"></span><button type="button" class="btn sec" id="aCopCasa">Copiar</button></div><p class="hint" style="margin:6px 0 0">Passe este código para sua esposa. No celular dela, ela abre o SmartList e digita o código.</p><div style="margin-top:12px"><b>Notificações</b><p class="hint" style="margin:4px 0 6px" id="nInfo">Receba um aviso neste celular quando alguém da casa lançar um gasto, conta ou dívida.</p><button type="button" class="btn sec" id="nAtivar">Ativar notificações</button></div><button type="button" class="lnk" id="aSair" style="margin:6px 0 0;color:var(--cla)">Sair desta casa neste celular</button></div>
+  <div class="shr" style="display:block"><b>Código da casa</b><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px"><span class="casa" id="aCasa"></span><button type="button" class="btn sec" id="aCopCasa">Copiar</button></div><p class="hint" style="margin:6px 0 0">Passe este código para sua esposa. No celular dela, ela abre o SmartList e digita o código.</p><div style="margin-top:12px"><b>Notificações</b><p class="hint" style="margin:4px 0 6px" id="nInfo">Avisos de novos gastos, contas, dívidas e itens da feira, lembrete de contas vencendo (8h), teto de gastos perto de estourar e resumo no dia 1.</p><button type="button" class="btn sec" id="nAtivar">Ativar notificações</button></div><button type="button" class="lnk" id="aSair" style="margin:6px 0 0;color:var(--cla)">Sair desta casa neste celular</button></div>
 
   <div class="g2">
     <div><label for="aP1">Seu nome</label><input id="aP1" placeholder="Ex.: João" autocomplete="off" autocapitalize="words"></div>
@@ -1099,7 +1099,7 @@ function renderFeira(){
 }
 $('feLista').addEventListener('focusout',()=>setTimeout(()=>{if(feSujo&&!$('feLista').contains(document.activeElement))renderFeira()},0));
 const feItem=el=>st.feira.find(i=>i.id===el.closest('.fi')?.dataset.fid);
-$('feForm').onsubmit=e=>{e.preventDefault();const n=$('feNovo').value.trim();if(!n)return;salvar('feira',uid(),{nome:n,preco:0,qtd:1,pego:false,criado:Date.now()});$('feNovo').value='';$('feNovo').focus()};
+$('feForm').onsubmit=e=>{e.preventDefault();const n=$('feNovo').value.trim();if(!n)return;salvar('feira',uid(),{nome:n,preco:0,qtd:1,pego:false,criado:Date.now(),por:disp(),autor:eu()});$('feNovo').value='';$('feNovo').focus()};
 $('feLista').addEventListener('click',e=>{
   const b=e.target.closest('[data-fe]');if(!b||b.tagName==='INPUT')return;const i=feItem(b);if(!i)return;
   const a=b.dataset.fe;
